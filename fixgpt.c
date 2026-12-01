@@ -157,7 +157,7 @@ int main(int argc, char **argv)
 {
     const char *device = NULL;
 
-    printf("fixgpt 1.0\n");
+    printf("fixgpt 2.0\n");
 
     crc32_init();
 
