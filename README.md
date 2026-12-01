@@ -19,7 +19,7 @@ For devices booted into TWRP:
 ```
 adb push fixgpt /tmp
 adb shell "chmod +x /tmp/fixgpt"
-adb shell "/tmp/fixgpt /dev/block/sda"
+adb shell "/tmp/fixgpt /dev/block/sda" # Or /dev/block/mmcblk0 for eMMC devices
 ```
 
 For devices connected to an X86_64 host via Mass Storage:
