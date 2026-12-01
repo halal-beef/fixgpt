@@ -181,8 +181,25 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    uint8_t *primary = malloc(4096);
-    uint8_t *backup  = malloc(4096);
+    int sector_size = 0;
+    if (ioctl(fd, BLKSSZGET, &sector_size) < 0) {
+        fprintf(stderr, "cannot get logical sector size for %s: %s\n",
+                device, strerror(errno));
+        close(fd);
+        return 1;
+    }
+
+    if (sector_size < 512 || (sector_size & (sector_size - 1)) != 0) {
+        fprintf(stderr, "invalid logical sector size %d\n", sector_size);
+        close(fd);
+        return 1;
+    }
+
+    unsigned int block_size = (unsigned int)sector_size;
+    printf("Logical sector size: %u bytes\n", block_size);
+
+    uint8_t *primary = malloc(block_size);
+    uint8_t *backup  = malloc(block_size);
 
     if (primary == NULL || backup == NULL) {
         fprintf(stderr, "out of memory\n");
@@ -196,7 +213,7 @@ int main(int argc, char **argv)
     uint32_t header_size = 0;
     uint64_t alternate_lba = 0;
 
-    if (read_block(fd, 4096, 1, primary) != 0)
+    if (read_block(fd, block_size, 1, primary) != 0)
         goto out;
 
     printf("before:\n");
@@ -204,7 +221,7 @@ int main(int argc, char **argv)
     if (load_verify_header(primary, 1, &header_size, &alternate_lba) != 0)
         goto out;
 
-    if (read_block(fd, 4096, alternate_lba, backup) != 0)
+    if (read_block(fd, block_size, alternate_lba, backup) != 0)
         goto out;
 
     if (load_verify_header(backup, alternate_lba, NULL, NULL) != 0)
@@ -223,10 +240,10 @@ int main(int argc, char **argv)
 
     printf("Writing fixed headers...\n");
 
-    if (write_block(fd, 4096, 1, primary) != 0)
+    if (write_block(fd, block_size, 1, primary) != 0)
         goto out;
 
-    if (write_block(fd, 4096, alternate_lba, backup) != 0)
+    if (write_block(fd, block_size, alternate_lba, backup) != 0)
         goto out;
 
     fsync(fd);
@@ -235,13 +252,13 @@ int main(int argc, char **argv)
 
     printf("after:\n");
 
-    if (read_block(fd, 4096, 1, primary) != 0)
+    if (read_block(fd, block_size, 1, primary) != 0)
         goto out;
 
     if (load_verify_header(primary, 1, NULL, NULL) != 0)
         goto out;
 
-    if (read_block(fd, 4096, alternate_lba, backup) != 0)
+    if (read_block(fd, block_size, alternate_lba, backup) != 0)
         goto out;
 
     if (load_verify_header(backup, alternate_lba, NULL, NULL) != 0)
